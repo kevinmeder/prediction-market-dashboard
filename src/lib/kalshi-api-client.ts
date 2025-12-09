@@ -6,6 +6,36 @@
 import { KALSHI_BASE_URL, KALSHI_DEMO_URL } from './kalshi-api-endpoints';
 import { logger } from './logger';
 
+// Server-side only helper functions - lazy loaded to avoid Turbopack analysis
+// These functions are only called server-side and have runtime checks
+function getFsPromises() {
+	if (typeof window !== 'undefined') {
+		throw new Error('fs/promises can only be used server-side');
+	}
+	// Use eval to prevent static analysis by Turbopack
+
+	const fs = eval('require')('fs');
+	return fs.promises;
+}
+
+function getFsSync() {
+	if (typeof window !== 'undefined') {
+		throw new Error('fs can only be used server-side');
+	}
+	// Use eval to prevent static analysis by Turbopack
+
+	return eval('require')('fs');
+}
+
+function getPath() {
+	if (typeof window !== 'undefined') {
+		throw new Error('path can only be used server-side');
+	}
+	// Use eval to prevent static analysis by Turbopack
+
+	return eval('require')('path');
+}
+
 // ===================
 // Types
 // ===================
@@ -916,8 +946,8 @@ export async function loadPrivateKeyFromFile(
 	}
 
 	try {
-		const fs = await import('fs/promises');
-		const path = await import('path');
+		const fs = getFsPromises();
+		const path = getPath();
 
 		// Resolve the file path relative to the project root
 		const absolutePath = path.resolve(process.cwd(), filePath);
@@ -925,9 +955,10 @@ export async function loadPrivateKeyFromFile(
 
 		return privateKeyPem;
 	} catch (error) {
+		const errorMessage = error instanceof Error ? error.message : String(error);
 		logger.error(`Failed to load private key from ${filePath}:`, error);
 		throw new Error(
-			`Failed to load private key from file: ${filePath}. Ensure the file exists and is readable.`
+			`Failed to load private key from file: ${filePath}. ${errorMessage}. Ensure the file exists and is readable.`
 		);
 	}
 }
@@ -944,11 +975,8 @@ export function loadPrivateKeyFromFileSync(filePath: string): string {
 	}
 
 	try {
-		// Dynamic import for Node.js modules
-		// eslint-disable-next-line @typescript-eslint/no-require-imports
-		const fs = require('fs');
-		// eslint-disable-next-line @typescript-eslint/no-require-imports
-		const path = require('path');
+		const fs = getFsSync();
+		const path = getPath();
 
 		// Resolve the file path relative to the project root
 		const absolutePath = path.resolve(process.cwd(), filePath);
@@ -956,9 +984,10 @@ export function loadPrivateKeyFromFileSync(filePath: string): string {
 
 		return privateKeyPem;
 	} catch (error) {
+		const errorMessage = error instanceof Error ? error.message : String(error);
 		logger.error(`Failed to load private key from ${filePath}:`, error);
 		throw new Error(
-			`Failed to load private key from file: ${filePath}. Ensure the file exists and is readable.`
+			`Failed to load private key from file: ${filePath}. ${errorMessage}. Ensure the file exists and is readable.`
 		);
 	}
 }
